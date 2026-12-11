@@ -1,0 +1,115 @@
+name: NOVA release readiness audit 2026-12-11
+on:
+  push:
+    branches: [release-review-20261211]
+    paths: ['.github/workflows/release-review-20261211.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact published Windows installers and record signature
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'amanullahadeel24-dotcom/nova-downloads'
+          $items = @(
+            @{id=475419530; tag='nova-exchange-windows-v0.5.32'; name='NOVA-EXCHANGE-PRO-Setup-0.5.32-x64.exe'; hash='b75f647fdf60953ce788458b683aa366799941d1371d636d048cf875492e84ba'},
+            @{id=474397334; tag='nova-fitness-windows-v4.5'; name='NOVA-FITNESS-AI-Setup-x64.exe'; hash='27abadccf1b6aa936120686c7ad00023c0647a299767d630aee82fe9768a7819'},
+            @{id=471516066; tag='nova-gold-windows-rc4'; name='NOVA-GOLD-AI-Setup-x64.exe'; hash='5f38863178b42663a29e3b0f1bf64b64aab7d9164905fc2439429c08d1e748fb'}
+          )
+          New-Item -ItemType Directory audit -Force | Out-Null
+          foreach($i in $items) {
+            $r = gh api "repos/$repo/releases/$($i.id)" | ConvertFrom-Json
+            if($LASTEXITCODE -ne 0 -or $r.tag_name -ne $i.tag -or $r.draft) { throw 'Release identity mismatch' }
+            $a = @($r.assets | Where-Object { $_.name -eq $i.name -and $_.state -eq 'uploaded' })
+            if($a.Count -ne 1 -or $a[0].digest -ne "sha256:$($i.hash)") { throw 'Asset identity mismatch' }
+            $path = Join-Path $PWD "audit/$($i.name)"
+            curl.exe -fL --retry 5 --output $path $a[0].browser_download_url
+            if($LASTEXITCODE -ne 0) { throw 'Download failed' }
+            $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if($actual -ne $i.hash) { throw 'SHA256 mismatch' }
+            $sig = (Get-AuthenticodeSignature -LiteralPath $path).Status.ToString()
+            $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+            $record = [ordered]@{ tag=$i.tag; sha256=$actual; signature=$sig; fileVersion=$v.FileVersion; productVersion=$v.ProductVersion; asset=$i.name }
+            $record | ConvertTo-Json | Set-Content "audit/$($i.tag).json" -Encoding utf8
+            $record | ConvertTo-Json -Compress | Write-Host
+          }
+      - name: Promote only the verified existing Exchange Windows release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'amanullahadeel24-dotcom/nova-downloads'
+          $id = 475419530
+          $r = gh api "repos/$repo/releases/$id" | ConvertFrom-Json
+          if($LASTEXITCODE -ne 0 -or $r.tag_name -ne 'nova-exchange-windows-v0.5.32' -or $r.draft) { throw 'Release identity mismatch' }
+          $a = @($r.assets | Where-Object { $_.name -eq 'NOVA-EXCHANGE-PRO-Setup-0.5.32-x64.exe' })
+          if($a.Count -ne 1 -or $a[0].digest -ne 'sha256:b75f647fdf60953ce788458b683aa366799941d1371d636d048cf875492e84ba') { throw 'Asset changed' }
+          $audit = Get-Content 'audit/nova-exchange-windows-v0.5.32.json' -Raw | ConvertFrom-Json
+          if($audit.signature -ne 'NotSigned' -and $audit.signature -ne 'Valid') { throw 'Unexpected installer signature status' }
+          $note = @"
+          ## Release readiness review — 2026-12-11
+          
+          Regular public Windows release; the existing installer and download URL are unchanged.
+          - Version: 0.5.32; Windows x64.
+          - Exact installer SHA-256 verified against the published asset on a Windows runner.
+          - Authenticode status: $($audit.signature). Unsigned installers may trigger Windows SmartScreen; do not disable security controls.
+          - Prior local source regression: 74 tests passed. Basic packaged ASAR scan: 317 files, 76 text files scanned, zero warnings in that scan.
+          - The publisher reports having tested the applications. This review did not independently repeat installation on a physical Windows device or verify a live commercial activation service.
+          - Installation: download the EXE below, verify its SHA-256, run on a supported Windows x64 system, and retain a verified backup before upgrading.
+          - [Download the existing installer](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-windows-v0.5.32/NOVA-EXCHANGE-PRO-Setup-0.5.32-x64.exe)
+          "@
+          $body = $r.body -replace 'Pre-release for practical testing\.', 'Public Windows release.'
+          if($body -notmatch 'Release readiness review — 2026-12-11') { $body = $body.TrimEnd() + "`n`n" + $note }
+          @{body=$body; prerelease=$false; make_latest='false'} | ConvertTo-Json -Compress | Set-Content audit/patch.json -Encoding utf8
+          gh api --method PATCH "repos/$repo/releases/$id" --input audit/patch.json --jq '{tag: .tag_name, draft: .draft, prerelease: .prerelease}'
+          if($LASTEXITCODE -ne 0) { throw 'Release update failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-release-audit
+          path: audit/nova-*.json
+  android:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify published APK bytes, certificate and package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=amanullahadeel24-dotcom/nova-downloads
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          mkdir -p audit
+          while read -r tag name hash; do
+            apk="audit/$name"
+            url="https://github.com/$repo/releases/download/$tag/$name"
+            curl -fL --retry 5 -o "$apk" "$url"
+            echo "$hash  $apk" | sha256sum -c -
+            "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "audit/$tag-signature.txt"
+            "$tools/aapt" dump badging "$apk" > "audit/$tag-package.txt"
+            grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-debuggable)' "audit/$tag-package.txt" || true
+            unzip -tq "$apk"
+            if [ "$tag" = nova-fitness-android-v4.5 ]; then
+              unzip -p "$apk" assets/index.html | grep -o 'const issuer20 = null; // NOVA_PUBLIC_KEY' > "audit/$tag-license.txt" || true
+              cat "audit/$tag-license.txt"
+            fi
+          done <<'FILES'
+          nova-business-android-v0.17.0 NOVA-BUSINESS-ERP.apk b6a5c48b7e4bbeeca9b39d1474f09671399124817c3a3c3d01e96fd9cc40ec92
+          nova-fuel-android-v0.1.0 NOVA-FUEL-AI-ANDROID-TEST.apk 52c11fbf6d23cb79939e927d13ce9e04291227d5514c6362e1b60b29893c0340
+          nova-fitness-android-v4.5 NOVA-FITNESS-AI-4.5-TEST.apk 32636ff22ada415aae4fb9d427339cbfa0270461b4806afd4b264a07fa3eeb05
+          nova-gold-android-v0.4.0 NOVA-GOLD-AI-ANDROID-TEST.apk 3088388ed7deec6b8aed9fb1151e2690dba114df473a2bacec1c6c4de467d324
+          FILES
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-release-audit
+          path: audit/*.txt
