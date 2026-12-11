@@ -21,7 +21,7 @@ Welcome to the official NOVA AI ONE download catalogue. Select a product below t
 | [NOVA FUEL AI](#nova-fuel-ai) | [Regular release](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-fuel-windows-v0.6.1) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-fuel-android-v0.1.0) |
 | [NOVA GOLD AI](#nova-gold-ai) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-gold-windows-rc4) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-gold-android-v0.4.0) |
 | [NOVA FITNESS AI](#nova-fitness-ai) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-fitness-windows-v4.5) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-fitness-android-v4.5) |
-| [NOVA EXCHANGE AI](#nova-exchange-ai) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-windows-v0.5.32) | [Preview](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.34) |
+| [NOVA EXCHANGE AI](#nova-exchange-ai) | [Regular release](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-windows-v0.5.32) | [Regular release 0.5.36](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.36) |
 
 ## Download and installation guidance
 
@@ -149,9 +149,16 @@ Currency exchange and financial management.
 
 ![NOVA EXCHANGE AI promotional artwork](marketing/images/exchange/promo-01.jpg)
 
-- **NOVA EXCHANGE AI - Windows Pro 0.5.32** — Preview / test — 109.25 MiB. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-windows-v0.5.32/NOVA-EXCHANGE-PRO-Setup-0.5.32-x64.exe) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-windows-v0.5.32)
+- **NOVA EXCHANGE AI - Windows Pro 0.5.32** — Regular release — 109.25 MiB. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-windows-v0.5.32/NOVA-EXCHANGE-PRO-Setup-0.5.32-x64.exe) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-windows-v0.5.32)
   - SHA-256: `b75f647fdf60953ce788458b683aa366799941d1371d636d048cf875492e84ba`
-- **NOVA EXCHANGE AI - Android 0.5.34** — Preview / test — 51.98 MiB. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-android-v0.5.34/NOVA-EXCHANGE-Standalone-0.5.34-arm64.apk) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.34)
+- **NOVA EXCHANGE AI 0.5.36 - Android** — Current regular release, Android 9+ / ARM64 — 48.32 MiB. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-android-v0.5.36/NOVA-EXCHANGE-AI-0.5.36-arm64.apk) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.36)
+  - SHA-256: `51903306136b9253806f6e90beca2003b103e0576cda9b42008a8385c01a0178`
+
+Historical Android evaluation builds (not recommended for new customers; back up and verify migration before changing signing certificates):
+
+- **NOVA EXCHANGE AI - Android 0.5.35** — Historical debug-signed build. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-android-v0.5.35/NOVA-EXCHANGE-Standalone-0.5.35-arm64-TEST.apk) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.35)
+  - SHA-256: `72ccbe0029eab9bee19bd0db6f6568cb7113d1c554ce5110b264a5e3118783b5`
+- **NOVA EXCHANGE AI - Android 0.5.34** — Historical evaluation build — 51.98 MiB. [Download](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/download/nova-exchange-android-v0.5.34/NOVA-EXCHANGE-Standalone-0.5.34-arm64.apk) · [Release notes](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases/tag/nova-exchange-android-v0.5.34)
   - SHA-256: `fd0f5ffb53fb4ca95f276dd2c8027aff8f3a80f1d1cf2ec7b007ed9d48bcd2f2`
 
 ## Sales, licensing and technical support
