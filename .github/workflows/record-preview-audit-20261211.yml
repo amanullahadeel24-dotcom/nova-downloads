@@ -1,0 +1,39 @@
+name: Record verified NOVA preview release facts
+on:
+  push:
+    branches: [release-review-20261211]
+    paths: ['.github/workflows/record-preview-audit-20261211.yml']
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Append audit facts without changing release flags or assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/nova-review.json <<'RECORDS'
+          [{"id":470667671,"tag":"nova-business-android-v0.17.0","hash":"b6a5c48b7e4bbeeca9b39d1474f09671399124817c3a3c3d01e96fd9cc40ec92","name":"NOVA-BUSINESS-ERP.apk","note":"Android 8.0+ (API 26); internal version 0.17.0-alpha, code 17. The published APK is debuggable and uses an Android Debug certificate (APK v2 verified). The corresponding source requires a real publisher license public key for Release; that key is not present in the reviewed source. Publisher signing key availability is unverified. No new commercial APK is available."},{"id":471508373,"tag":"nova-fuel-android-v0.1.0","hash":"52c11fbf6d23cb79939e927d13ce9e04291227d5514c6362e1b60b29893c0340","name":"NOVA-FUEL-AI-ANDROID-TEST.apk","note":"Android 7.0+ (API 24), arm64-v8a and armeabi-v7a; internal version 0.1.0-android-test, code 1. The APK is debuggable and signed with an Android Debug certificate (APK v2 verified). A private unsigned release-candidate build has been configured; the existing publisher signing key and signed-device migration remain unverified. Background reporting and sync are not certified."},{"id":474397334,"tag":"nova-fitness-windows-v4.5","hash":"27abadccf1b6aa936120686c7ad00023c0647a299767d630aee82fe9768a7819","name":"NOVA-FITNESS-AI-Setup-x64.exe","note":"Windows x64; installer file and product version 4.5.0. Authenticode status NotSigned. The reviewed 4.5 source contains an unconfigured commercial-license verification key. Prior Windows build/preflight succeeded; the new issuer configuration tests passed on a separate private branch. A configured publisher key and rebuilt, tested installer are required for commercial activation."},{"id":474421644,"tag":"nova-fitness-android-v4.5","hash":"32636ff22ada415aae4fb9d427339cbfa0270461b4806afd4b264a07fa3eeb05","name":"NOVA-FITNESS-AI-4.5-TEST.apk","note":"Android 7.0+ (API 24); internal version 4.5.0-test, code 45. APK v2 signature verified; certificate is Android Debug and package is debuggable. The actual APK's bundled HTML contains a null issuer public key. Prior source regression and lintDebug passed; commercial activation is not configured. Existing publisher license and Android signing keys, rebuilt release APK and migration test remain necessary."},{"id":471516066,"tag":"nova-gold-windows-rc4","hash":"5f38863178b42663a29e3b0f1bf64b64aab7d9164905fc2439429c08d1e748fb","name":"NOVA-GOLD-AI-Setup-x64.exe","note":"Windows x64; actual installer file and product version 1.0.0-rc.4. Authenticode status NotSigned. Prior RC4 build configuration was reviewed, but the complete matching Windows development source and verified commercial activation report are not available in this review. The existing release candidate is retained."},{"id":471534413,"tag":"nova-gold-android-v0.4.0","hash":"3088388ed7deec6b8aed9fb1151e2690dba114df473a2bacec1c6c4de467d324","name":"NOVA-GOLD-AI-ANDROID-TEST.apk","note":"Android 8.0+ (API 26); internal version 0.4.0-android-beta, code 10004. APK v2 signature verified; certificate is Android Debug and package is debuggable. Prior source reports browser layout, engine and cross-platform backup checks; browser/native bridge mocks are not device tests. A private unsigned release-candidate build has been configured; the existing Android signing key and signed-device migration remain unverified."}]
+          RECORDS
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          repo = 'amanullahadeel24-dotcom/nova-downloads'
+          heading = '## Release readiness review — 2026-12-11'
+          for item in json.loads(Path('/tmp/nova-review.json').read_text()):
+              endpoint = f"repos/{repo}/releases/{item['id']}"
+              r = json.loads(subprocess.check_output(['gh','api',endpoint],text=True))
+              assert r['tag_name']==item['tag'] and not r['draft'] and r['prerelease'], 'Release identity/status changed; no update'
+              assets=[a for a in r['assets'] if a['name']==item['name']]
+              assert len(assets)==1 and assets[0]['digest']=='sha256:'+item['hash'] and assets[0]['state']=='uploaded', 'Asset mismatch; no update'
+              body=r.get('body') or ''
+              if heading in body:
+                  continue
+              body=body.rstrip()+'\n\n'+heading+'\n\n'+item['note']+'\n\nThe exact published file was downloaded and its SHA-256 matched on the audit runner. The publisher reports testing the applications; this audit did not independently install or activate a newly built package. Pre-release retained. No file or download URL was changed.\n\nSHA-256: `'+item['hash']+'`\n\n[Existing download]('+assets[0]['browser_download_url']+')\n'
+              result=json.loads(subprocess.check_output(['gh','api','--method','PATCH',endpoint,'--input','-'],input=json.dumps({'body':body}),text=True))
+              assert result['prerelease'] and not result['draft']
+              print('Updated notes:',result['tag_name'])
+          PY
