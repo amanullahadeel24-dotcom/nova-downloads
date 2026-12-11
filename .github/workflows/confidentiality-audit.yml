@@ -1,0 +1,76 @@
+name: Public download confidentiality audit
+on:
+  push:
+    branches: [release-review-20261211]
+    paths: ['.github/workflows/confidentiality-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Audit public tracked history and ZIP release contents without exposing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import subprocess, re, json, zipfile, io, urllib.request
+          from pathlib import Path
+          repo='amanullahadeel24-dotcom/nova-downloads'
+          suspicious=re.compile(r'(^|/)(\.env(?:\..*)?|[^/]+\.(?:p12|pfx|jks|keystore|key)|(?:id_rsa|id_ed25519)|[^/]*(?:private[-_]?key|license[-_]?private|issuer[-_]?private)[^/]*)$',re.I)
+          source=re.compile(r'(^|/)(?:[^/]*source[^/]*\.zip|src|node_modules|\.git|issuer|authority)(/|$)',re.I)
+          secret=re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED |DSA )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-(?:proj-)?[A-Za-z0-9_-]{32,}')
+          paths=set()
+          for rev in subprocess.check_output(['git','rev-list','--all'],text=True).splitlines():
+              paths.update(subprocess.check_output(['git','ls-tree','-r','--name-only',rev],text=True).splitlines())
+          unexpected=[p for p in paths if suspicious.search(p) or source.search(p)]
+          print('Public tracked history: paths checked=',len(paths),'sensitive filename matches=',len(unexpected))
+          # Inspect text blobs from all reachable refs without printing content.
+          objects=subprocess.check_output(['git','rev-list','--objects','--all'],text=True).splitlines()
+          hits=0
+          for row in objects:
+              oid,_,name=row.partition(' ')
+              if not name or not re.search(r'\.(?:md|txt|json|ya?ml|js|py|ps1|html|xml|pem|ini|cfg|toml)$',name,re.I): continue
+              if subprocess.check_output(['git','cat-file','-t',oid],text=True).strip()!='blob': continue
+              data=subprocess.check_output(['git','cat-file','blob',oid])
+              if secret.search(data): hits+=1
+          print('Public text history: potential secret marker matches=',hits)
+          releases=json.loads(subprocess.check_output(['gh','api','--paginate',f'repos/{repo}/releases?per_page=100','--slurp'],text=True))
+          archive_hits=0
+          def scan(z,depth=0):
+              n=0; s=0; src=0
+              for x in z.infolist():
+                  if x.is_dir(): continue
+                  n+=1
+                  if suspicious.search(x.filename): s+=1
+                  if source.search(x.filename): src+=1
+                  if x.file_size<=10*1024*1024 and re.search(r'\.(?:txt|md|json|js|cjs|mjs|py|ps1|html|xml|pem|ini|cfg|toml|ya?ml)$',x.filename,re.I):
+                      if secret.search(z.read(x)): s+=1
+                  if depth<1 and x.filename.lower().endswith('.zip') and x.file_size<=300*1024*1024:
+                      try:
+                          with zipfile.ZipFile(io.BytesIO(z.read(x))) as child:
+                              a,b,c=scan(child,depth+1); n+=a; s+=b; src+=c
+                      except zipfile.BadZipFile: pass
+              return n,s,src
+          for group in releases:
+              for r in group:
+                  for a in r['assets']:
+                      if not a['name'].lower().endswith('.zip'): continue
+                      path=Path('/tmp')/('nova-audit-'+str(a['id'])+'.zip')
+                      subprocess.run(['curl','-fsSL','--retry','3','--output',str(path),a['browser_download_url']],check=True)
+                      try:
+                          with zipfile.ZipFile(path) as z:
+                              n,s,src=scan(z)
+                              print(r['tag_name'], 'entries=',n,'potential secret matches=',s,'source/development path matches=',src)
+                              archive_hits+=s+src
+                      finally: path.unlink(missing_ok=True)
+          print('Audit summary: filename matches=',len(unexpected),'text marker matches=',hits,'archive matches=',archive_hits)
+          if unexpected or hits or archive_hits: raise SystemExit('Potential confidentiality exposure; review without publishing matched content.')
+          PY
