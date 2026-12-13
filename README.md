@@ -1,10 +1,16 @@
 # NOVA AI ONE — Official Software Downloads
 
-**Business software for Windows and Android.**
+NOVA AI ONE develops business software for Windows and Android. This catalogue brings together installers and release notes for schools, clinics, pharmacies, retailers, and other businesses.
 
-Welcome to the official NOVA AI ONE download catalogue. Select a product below to find its installer, release notes, published SHA-256 checksum and support information.
+[Official website in English](https://www.novaaione.com/?lang=en) · [وب‌سایت رسمی به دری](https://www.novaaione.com/?lang=fa) · [All GitHub releases](https://github.com/amanullahadeel24-dotcom/nova-downloads/releases)
 
-> Release status: **Regular release** and **Preview / test** describe GitHub publication labels, not independent certification or completed device testing. Preview builds should be evaluated with sample data before commercial use. Back up existing data before upgrading.
+## Choose a release
+
+1. Find your product and operating system in the table below.
+2. Open the release notes to check the version, installation instructions, and any device requirements.
+3. Compare the downloaded file’s SHA-256 with the published checksum before installing. Back up your data before upgrading.
+
+**Regular release** identifies a published build. **Preview** and **release candidate** builds are for evaluation with sample data. For license or installation questions, use the [official support channels](#sales-licensing-and-technical-support).
 
 ## Product catalogue
 
@@ -163,7 +169,7 @@ Historical Android evaluation builds (not recommended for new customers; back up
 
 ## Sales, licensing and technical support
 
-- Website: [novaaione.com](https://novaaione.com)
+- Website: [novaaione.com](https://www.novaaione.com/)
 - Email: [info@novaaione.com](mailto:info@novaaione.com)
 - [WhatsApp Sales & Support](https://wa.me/93708861351)
 - [WhatsApp Business Inquiries](https://wa.me/93796203099)
